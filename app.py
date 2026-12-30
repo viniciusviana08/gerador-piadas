@@ -15,65 +15,44 @@ def traduzir_texto(texto):
         print("Erro ao traduzir:", e)
         return texto
 
+def buscar_piada(categoria):
+    filtro = "" if categoria == "Dark" else "?safe-mode"
+    resposta = requests.get(f"{API_PIADAS}{categoria}{filtro}")
+
+    if resposta.status_code != 200:
+        return "Erro ao buscar piada", ""
+
+    dados = resposta.json()
+    if dados.get("error"):
+        return "Erro ao buscar piada", ""
+
+    if dados.get("type") == "twopart":
+        piada = dados.get("setup", "Erro ao carregar piada")
+        rpiada = dados.get("delivery", "")
+    elif dados.get("type") == "single":
+        piada = dados.get("joke", "Erro ao carregar piada")
+        rpiada = ""
+    else:
+        return "Tipo de piada desconhecido", ""
+
+    if dados.get("lang", "en") == "en":
+        piada = traduzir_texto(piada)
+        if rpiada:
+            rpiada = traduzir_texto(rpiada)
+
+    return piada, rpiada
+
 @app.route("/", methods=["GET"])
 def index():
-    categoria = request.args.get("categoria", "Any") 
-    # Adiciona safe-mode para garantir piadas family-friendly
-    url = f"{API_PIADAS}{categoria}?safe-mode"
-    resposta = requests.get(url)
-
-    if resposta.status_code == 200:
-        dados = resposta.json()
-
-        if dados.get("type") == "twopart":
-            piada = dados.get("setup", "Erro ao carregar piada")
-            rpiada = dados.get("delivery", "")
-        elif dados.get("type") == "single":
-            piada = dados.get("joke", "Erro ao carregar piada")
-            rpiada = ""
-        else:
-            piada = "Tipo de piada desconhecido"
-            rpiada = ""
-
-        # Traduz se a piada estiver em inglês
-        if dados.get("lang", "en") == "en":
-            piada = traduzir_texto(piada)
-            if rpiada:
-                rpiada = traduzir_texto(rpiada)
-    else:
-        piada = "Erro ao buscar piada"
-        rpiada = ""
+    categoria = request.args.get("categoria", "Any")
+    piada, rpiada = buscar_piada(categoria)
 
     return render_template("index.html", piada=piada, rpiada=rpiada, categoria_selecionada=categoria)
 
 @app.route("/nova-piada", methods=["GET"])
 def nova_piada():
     categoria = request.args.get("categoria", "Any")
-    # Adiciona safe-mode para garantir piadas family-friendly
-    url = f"{API_PIADAS}{categoria}?safe-mode"
-    resposta = requests.get(url)
-
-    if resposta.status_code == 200:
-        dados = resposta.json()
-
-        if dados.get("type") == "twopart":
-            piada = dados.get("setup", "Erro ao carregar piada")
-            rpiada = dados.get("delivery", "")
-        elif dados.get("type") == "single":
-            piada = dados.get("joke", "Erro ao carregar piada")
-            rpiada = ""
-        else:
-            piada = "Tipo de piada desconhecido"
-            rpiada = ""
-
-        # Traduz se necessário
-        if dados.get("lang", "en") == "en":
-            piada = traduzir_texto(piada)
-            if rpiada:
-                rpiada = traduzir_texto(rpiada)
-    else:
-        piada = "Erro ao buscar piada"
-        rpiada = ""
+    piada, rpiada = buscar_piada(categoria)
 
     return jsonify({"piada": piada, "rpiada": rpiada})
 
